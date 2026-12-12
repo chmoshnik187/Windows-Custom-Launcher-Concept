@@ -190,7 +190,6 @@ public sealed class AsciiVisualizerWindow : Window
         // Сцены перечисляем значениями enum, а не захардкоженными именами:
         // движок может пополняться, и окно не должно от него отставать.
         _kinds = Enum.GetValues<AsciiSceneKind>();
-        if (_kinds.Length > 0) _engine.Scene = _kinds[0];
 
         // Ритм-часы. Если их уже создал шелл — пользуемся общими и не трогаем
         // жизненный цикл. Если нет (визуализатор открыт раньше интеграции) —
@@ -407,7 +406,9 @@ public sealed class AsciiVisualizerWindow : Window
         Closed += OnClosed;
 
         // Начальное состояние: первая сцена, подсказки, заглушка сетки до первого кадра.
-        SelectScene(0, force: true);
+        int startScene = Array.IndexOf(_kinds, _engine.Scene);
+        if (startScene < 0) startScene = 0;
+        SelectScene(startScene, force: true);
         SetText(_hint, HintText());
         SetText(_gridInfo, $"ГЛИФЫ {CellW}×{CellH} · СЕТКА —×—");
     }
@@ -536,6 +537,8 @@ public sealed class AsciiVisualizerWindow : Window
             _gazeX, _gazeY,
             UpdateGlitch(now, pulse));
 
+        ApplyExposure(_pixels!, _bufferW, _bufferH, 1.15f, 4);
+
         _bitmap!.WritePixels(
             new Int32Rect(0, 0, _bufferW, _bufferH),
             _pixels!,
@@ -543,6 +546,31 @@ public sealed class AsciiVisualizerWindow : Window
             0);
 
         UpdateChrome(now);
+    }
+
+    /// <summary>
+    /// Экспозиция: сцены задуманы тёмными, но на реальном мониторе без
+    /// подъёма света «тихая грусть» превращается в чёрный экран. Поднимаем
+    /// яркость и добавляем чуть-чуть подъёма чёрного, чтобы читались волны,
+    /// пепел и силуэты.
+    /// </summary>
+    private static void ApplyExposure(int[] pixels, int width, int height, float gain, int lift)
+    {
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            int p = pixels[i];
+            int a = (p >> 24) & 0xFF;
+            if (a == 0) continue;
+            int b = p & 0xFF;         // B (Bgra32 little-endian)
+            int g = (p >> 8) & 0xFF;  // G
+            int r = (p >> 16) & 0xFF; // R
+            // Гамма поднимает тени, не сжигая блики: тёмные сцены читаются,
+            // свечи/звёзды/пепел остаются яркими.
+            b = (int)Math.Min(255, Math.Pow(b / 255.0, 0.62) * 255.0 * gain + lift);
+            g = (int)Math.Min(255, Math.Pow(g / 255.0, 0.62) * 255.0 * gain + lift);
+            r = (int)Math.Min(255, Math.Pow(r / 255.0, 0.62) * 255.0 * gain + lift);
+            pixels[i] = (a << 24) | (b << 16) | (g << 8) | r;
+        }
     }
 
     /// <summary>
