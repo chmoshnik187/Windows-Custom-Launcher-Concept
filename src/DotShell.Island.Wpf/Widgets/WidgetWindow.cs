@@ -910,11 +910,28 @@ public sealed partial class WidgetWindow : Window
             VerticalAlignment = VerticalAlignment.Stretch,
         };
 
+        // Фамильяр-глаз: в большом виджете он заменяет точечный портрет —
+        // это и есть «портрет на рабочем столе», а не пластинка в капсуле.
+        bool familiarEye = string.Equals(
+            ShellServices.Instance.Settings.Current.FamiliarMode,
+            "eye", StringComparison.OrdinalIgnoreCase);
+
+        var familiar = new Controls.FamiliarEye
+        {
+            Margin = new Thickness(2),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Animate = false,
+            Visibility = familiarEye ? Visibility.Visible : Visibility.Collapsed,
+        };
+        portrait.Visibility = familiarEye ? Visibility.Collapsed : Visibility.Visible;
+
         var largePanel = new Grid();
         largePanel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         largePanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         largePanel.Children.Add(portrait);
-        note.Text = "портрет в точках · клик — искры";
+        largePanel.Children.Add(familiar);
+        note.Text = familiarEye ? "фамильяр в ASCII · клик — искры" : "портрет в точках · клик — искры";
         note.Margin = new Thickness(0, 6, 0, 0);
         Grid.SetRow(note, 1);
         largePanel.Children.Add(note);

@@ -98,7 +98,7 @@ public partial class SettingsWindow : Window
         FillChoices(FamiliarBox, new (string Value, string Label)[]
         {
             ("off", "Выключен"),
-            ("eye", "Глаз (ASCII)"),
+            ("eye", "Глаз на рабочем столе (ASCII)"),
         }, vm.FamiliarMode);
 
         FamiliarBox.SelectionChanged += (_, _) =>

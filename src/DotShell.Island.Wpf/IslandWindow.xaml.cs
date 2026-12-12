@@ -676,26 +676,12 @@ public partial class IslandWindow : Window
 
         bool familiarEye = string.Equals(settings.FamiliarMode, "eye", StringComparison.OrdinalIgnoreCase);
 
-        if (Backdrop is not null && !IsTaskbarEdge(settings))
-            Backdrop.Visibility = familiarEye ? Visibility.Collapsed : Visibility.Visible;
-
-        if (FamiliarEye is not null)
-        {
-            FamiliarEye.Visibility = familiarEye ? Visibility.Visible : Visibility.Collapsed;
-            if (familiarEye)
-            {
-                double familiarHeight = Math.Clamp(height - 2, 36, 56);
-                FamiliarEye.Height = familiarHeight;
-                FamiliarEye.Width = Math.Round(familiarHeight * 2.5);
-            }
-        }
-
         if (Unit is not null && Units is not null)
         {
             bool eyes = unitStyle.Equals("eyes", StringComparison.OrdinalIgnoreCase);
 
-            Units.Visibility = familiarEye ? Visibility.Collapsed : eyes ? Visibility.Visible : Visibility.Collapsed;
-            Unit.Visibility = familiarEye ? Visibility.Collapsed : eyes ? Visibility.Collapsed : Visibility.Visible;
+            Units.Visibility = eyes ? Visibility.Visible : Visibility.Collapsed;
+            Unit.Visibility = eyes ? Visibility.Collapsed : Visibility.Visible;
 
             // Юнит растёт вместе с капсулой: при высоте 46 он мелкий, при 56–64 —
             // крупный и с читаемой мимикой. Пропорции сетки 12×16 сохраняем,

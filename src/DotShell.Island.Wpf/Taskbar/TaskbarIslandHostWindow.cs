@@ -20,7 +20,6 @@ using Deskband11Lib.Wpf;
 internal sealed class TaskbarIslandHostWindow : Window
 {
     private readonly TaskbarIslandView _view;
-    private readonly FamiliarEye _eye;
     private TaskbarContentHost? _host;
 
     public event Action? RecreateRequested;
@@ -43,20 +42,7 @@ internal sealed class TaskbarIslandHostWindow : Window
         // Внутри панели задач остров должен выглядеть как родной элемент:
         // без собственной «капсулы» и рамки — только содержимое на поверхности панели.
         _view = new TaskbarIslandView(onClick, seamless: true);
-        _eye = new FamiliarEye
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(10, 0, 0, 0),
-            Visibility = Visibility.Collapsed,
-            IsHitTestVisible = false,
-            Animate = false,
-        };
-
-        var root = new Grid();
-        root.Children.Add(_view);
-        root.Children.Add(_eye);
-        Content = root;
+        Content = _view;
 
         _host = new TaskbarContentHost(this, _view, new TaskbarContentHostOptions
         {
@@ -107,21 +93,6 @@ internal sealed class TaskbarIslandHostWindow : Window
     public void Update(string clock, string media, string cpu, bool hasMedia, int workspaceCount, int workspace, Color accent, Color panel, bool light)
     {
         _view.SetState(clock, media, cpu, hasMedia, workspaceCount, workspace, accent, panel, light);
-
-        // Фамильяр в панели задач: глаз рисуется в том же child-окне, что и капсула.
-        bool eye = string.Equals(ShellServices.Instance.Settings.Current.FamiliarMode, "eye", StringComparison.OrdinalIgnoreCase);
-        if (eye != (_eye.Visibility == Visibility.Visible))
-            ApplyFamiliar(eye);
-    }
-
-    public void ApplyFamiliar(bool eye)
-    {
-        double h = Math.Clamp(Height - 6, 30, 52);
-        _eye.Height = h;
-        _eye.Width = Math.Round(h * 2.2);
-        _eye.Visibility = eye ? Visibility.Visible : Visibility.Collapsed;
-        _view.ShowUnit = !eye;
-        _view.LeftInset = eye ? _eye.Width + 10 : 0;
     }
 
     public void Detach()
