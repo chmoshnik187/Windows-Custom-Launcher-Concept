@@ -24,7 +24,7 @@ internal sealed class TaskbarIslandHostWindow : Window
 
     public bool Attached { get; private set; }
 
-    public TaskbarIslandHostWindow(Action onClick, Action<string> log)
+    public TaskbarIslandHostWindow(Action onClick, Action<string> log, double taskbarThicknessDip = 48)
     {
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -34,15 +34,19 @@ internal sealed class TaskbarIslandHostWindow : Window
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Width = 440;
-        Height = 48;
+        Height = Math.Max(24, taskbarThicknessDip);
         Title = "DotShell — остров в панели";
 
-        _view = new TaskbarIslandView(onClick);
+        // Внутри панели задач остров должен выглядеть как родной элемент:
+        // без собственной «капсулы» и рамки — только содержимое на поверхности панели.
+        _view = new TaskbarIslandView(onClick, seamless: true);
         Content = _view;
 
         _host = new TaskbarContentHost(this, _view, new TaskbarContentHostOptions
         {
             PreferredWidth = 440,
+            // MaxValue = «заполнить толщину панели»: моды меняют высоту,
+            // и остров должен тянуться за ней, а не оставаться 48 DIP.
             PreferredHeight = double.MaxValue,
             Placement = TaskbarContentPlacement.LeftEdge,
             TrackTaskbarButtons = true,
@@ -102,6 +106,7 @@ internal sealed class TaskbarIslandHostWindow : Window
 internal sealed class TaskbarIslandView : FrameworkElement
 {
     private readonly Action _onClick;
+    private readonly bool _seamless;
 
     private string _clock = "";
     private string _media = "";
@@ -115,9 +120,10 @@ internal sealed class TaskbarIslandView : FrameworkElement
     private bool _vertical;
     private readonly List<(Rect Rect, int Index)> _chips = new();
 
-    public TaskbarIslandView(Action onClick)
+    public TaskbarIslandView(Action onClick, bool seamless = false)
     {
         _onClick = onClick;
+        _seamless = seamless;
         Cursor = Cursors.Hand;
         ToolTip = "DotShell";
 
@@ -163,17 +169,32 @@ internal sealed class TaskbarIslandView : FrameworkElement
         double h = ActualHeight;
         if (w < 40 || h < 16) return;
 
+        // В панели с модами высота может быть больше стандартной: капсула
+        // остаётся 46 DIP и центрируется, а не растягивается на всю панель.
+        double capsuleH = Math.Min(h - 4, 46);
+        double capsuleTop = (h - capsuleH) / 2;
+
         double pad = 10;
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         _chips.Clear();
 
-        // Фон капсулы: непрозрачный, потому что под нами панель задач.
-        var fill = new SolidColorBrush(Color.FromArgb(0xF6, _panel.R, _panel.G, _panel.B));
-        fill.Freeze();
-        var stroke = new SolidColorBrush(_light ? Color.FromArgb(0x30, 0x00, 0x00, 0x00) : Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
-        stroke.Freeze();
-        var pen = new Pen(stroke, 1);
-        dc.DrawRoundedRectangle(fill, pen, new Rect(0.5, 0.5, Math.Max(1, w - 1), Math.Max(1, h - 1)), 9, 9);
+        if (_seamless)
+        {
+            // Почти прозрачная заливка нужна только для hit-test: визуально
+            // панель задач просвечивает, и остров читается как её элемент.
+            var hit = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
+            hit.Freeze();
+            dc.DrawRectangle(hit, null, new Rect(0, 0, w, h));
+        }
+        else
+        {
+            var fill = new SolidColorBrush(Color.FromArgb(0xF6, _panel.R, _panel.G, _panel.B));
+            fill.Freeze();
+            var stroke = new SolidColorBrush(_light ? Color.FromArgb(0x30, 0x00, 0x00, 0x00) : Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+            stroke.Freeze();
+            var pen = new Pen(stroke, 1);
+            dc.DrawRoundedRectangle(fill, pen, new Rect(0.5, Math.Max(0.5, capsuleTop + 0.5), Math.Max(1, w - 1), Math.Max(1, capsuleH - 1)), 9, 9);
+        }
 
         if (_vertical)
         {

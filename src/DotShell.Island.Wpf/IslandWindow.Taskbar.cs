@@ -45,6 +45,9 @@ public partial class IslandWindow
     private bool _modActive;
     private TaskbarIslandHostWindow? _hostWindow;
     private bool _taskbarHosted;
+    private TaskbarPanelEdge _lastTaskbarEdge = TaskbarPanelEdge.Bottom;
+    private double _lastTaskbarThickness = 48;
+    private long _lastHostRecreateMs;
     private bool _panelBusy;
     private DispatcherTimer? _panelBusyTimer;
     private int _lastDesktopCount = -1;
@@ -233,6 +236,13 @@ public partial class IslandWindow
     {
         if (!IsTaskbarEdge(_services.Settings.Current)) return;
 
+        // Отладка/аварийный режим: заставить оверлей-фолбэк (проверяем без host).
+        if (string.Equals(Environment.GetEnvironmentVariable("DOTSHELL_FORCE_FALLBACK"), "1", StringComparison.Ordinal))
+        {
+            ShowFallbackIsland();
+            return;
+        }
+
         _modActive = TaskbarIslandBridge.ModActive;
 
         // Интегрированный режим: свёрнутый остров рисует мод внутри панели,
@@ -250,6 +260,24 @@ public partial class IslandWindow
         // раскрытой панели и уведомлений.
         if (_taskbarHosted)
         {
+            // Моды/проводник могут убить child-окно или отвязать его от панели.
+            // Тогда остров нужно пересоздать, иначе он «слетает» бесследно.
+            if (!HostedIslandAlive())
+            {
+                Log.Info("taskbar host: child-окно пропало/отвязалось, пересоздаём");
+                RecreateHostedIsland();
+                return;
+            }
+
+            // Винхак-моды меняют толщину/положение панели на лету. Если
+            // геометрия уехала — пересоздаём child-окно с новой высотой.
+            if (TaskbarGeometryChanged())
+            {
+                Log.Info("taskbar host: панель задач изменилась (мод/настройка), пересоздаём");
+                RecreateHostedIsland();
+                return;
+            }
+
             if (!_isExpanded && !_panelBusy && IsVisible) Hide();
             UpdateHostedIsland();
             WriteBridgeState(expanded: _isExpanded);
@@ -299,6 +327,52 @@ public partial class IslandWindow
         ReassertTopmost();
     }
 
+    /// <summary>Толщина панели задач в DIP (с учётом модов, меняющих высоту).</summary>
+    private double CurrentTaskbarThicknessDip()
+    {
+        var geo = TaskbarPanelGeometry();
+        if (geo is null) return 48;
+        var taskbar = geo.Value.Taskbar;
+        return geo.Value.Edge is TaskbarPanelEdge.Top or TaskbarPanelEdge.Bottom
+            ? Math.Max(24, taskbar.Height)
+            : Math.Max(24, taskbar.Width);
+    }
+
+    private double WebHostThicknessForLog() => CurrentTaskbarThicknessDip();
+
+    private bool HostedIslandAlive()
+    {
+        var window = _hostWindow;
+        if (window is null) return false;
+
+        try
+        {
+            var hwnd = new WindowInteropHelper(window).Handle;
+            if (hwnd == IntPtr.Zero || !Win32.IsWindow(hwnd)) return false;
+            if (!Win32.IsWindowVisible(hwnd)) return false;
+
+            var tray = Win32.FindWindow("Shell_TrayWnd", null);
+            if (tray == IntPtr.Zero) return false;
+
+            return Win32.GetParent(hwnd) == tray;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private bool TaskbarGeometryChanged()
+    {
+        var geo = TaskbarPanelGeometry();
+        if (geo is null) return false;
+
+        if (geo.Value.Edge != _lastTaskbarEdge) return true;
+
+        double thickness = CurrentTaskbarThicknessDip();
+        return Math.Abs(thickness - _lastTaskbarThickness) > 1.5;
+    }
+
     /// <summary>Запустить встроенный в панель остров (Deskband11Lib).</summary>
     private void StartHostedIsland()
     {
@@ -317,7 +391,8 @@ public partial class IslandWindow
             _taskbarGap = ChooseGap(snap);
         }
 
-        var window = new TaskbarIslandHostWindow(OpenFromHostedIsland, Log.Info);
+        double thickness = CurrentTaskbarThicknessDip();
+        var window = new TaskbarIslandHostWindow(OpenFromHostedIsland, Log.Info, thickness);
         window.RecreateRequested += () =>
         {
             try { Dispatcher.BeginInvoke(new Action(RecreateHostedIsland)); } catch { }
@@ -341,6 +416,14 @@ public partial class IslandWindow
             }
 
             _taskbarHosted = true;
+            _taskbarFallback = false;
+            Log.Info($"taskbar host: thickness={WebHostThicknessForLog():0.0} dip, window={window.Height:0.0}");
+            var geo = TaskbarPanelGeometry();
+            if (geo is not null)
+            {
+                _lastTaskbarEdge = geo.Value.Edge;
+                _lastTaskbarThickness = CurrentTaskbarThicknessDip();
+            }
             if (!_isExpanded && IsVisible) Hide();
             UpdateHostedIsland();
             Log.Info("taskbar host: остров в панели задач");
@@ -354,7 +437,11 @@ public partial class IslandWindow
 
     private void RecreateHostedIsland()
     {
-        Log.Info("taskbar host: пересоздание после explorer/DPI/монитора");
+        long now = Environment.TickCount64;
+        if (now - _lastHostRecreateMs < 1800) return;
+        _lastHostRecreateMs = now;
+
+        Log.Info("taskbar host: пересоздание после изменения панели/explorer/DPI");
         StopHostedIsland();
         _ = Task.Delay(1200).ContinueWith(
             _ =>
@@ -520,6 +607,42 @@ public partial class IslandWindow
     {
         try
         {
+            if (IsTaskbarEdge(_services.Settings.Current))
+            {
+                var geo = TaskbarPanelGeometry();
+                if (geo is not null)
+                {
+                    var (edge, taskbar, screen) = geo.Value;
+                    Width = Math.Max(Width, CollapsedWidth);
+                    Height = Math.Max(Height, CollapsedHeight + 56);
+                    Opacity = 1;
+
+                    double left, top;
+                    if (edge is TaskbarPanelEdge.Bottom or TaskbarPanelEdge.Top)
+                    {
+                        left = taskbar.Left + (taskbar.Width - Width) / 2;
+                        // Pill имеет Margin 0,10: центрируем саму капсулу в толщине панели.
+                        double pillTop = taskbar.Top + (taskbar.Height - CollapsedHeight) / 2;
+                        top = pillTop - 10;
+                    }
+                    else
+                    {
+                        left = edge == TaskbarPanelEdge.Left ? taskbar.Right : taskbar.Left - Width;
+                        top = screen.Top + (screen.Height - Height) / 2;
+                    }
+
+                    Left = Math.Clamp(left, screen.Left + 4, screen.Right - Width - 4);
+                    // Окно фолбэка выше капсулы: снизу торчит прозрачный отступ.
+                    // Держим в экране именно капсулу, а не всё окно.
+                    double maxTop = screen.Bottom - (CollapsedHeight + 10) - 4;
+                    Top = Math.Clamp(top, screen.Top + 4, maxTop);
+                    if (!IsVisible) Show();
+                    _taskbarFallback = true;
+                    Log.Info($"taskbar fallback: остров в панели {edge} at {Left:0},{Top:0}");
+                    return;
+                }
+            }
+
             var wa = GetCurrentWorkArea();
             Width = Math.Max(Width, CollapsedWidth);
             Height = Math.Max(Height, CollapsedHeight + 56);
@@ -823,7 +946,9 @@ public partial class IslandWindow
         _workspaceChips?.Refresh();
         if (!IsTaskbarEdge(_services.Settings.Current)) return;
         ApplyIslandChrome();
-        if (!_isExpanded) ApplyTaskbarPlacement(Width, Height);
+        // Если сработал аварийный фолбэк, позицию держит ShowFallbackIsland,
+        // и обычная пиксельная проба не должна её перебивать.
+        if (!_isExpanded && !_taskbarFallback) ApplyTaskbarPlacement(Width, Height);
     }
 
     // ================================================================

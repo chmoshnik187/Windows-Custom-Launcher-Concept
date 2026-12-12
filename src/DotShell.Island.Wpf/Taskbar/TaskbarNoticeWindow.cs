@@ -69,8 +69,14 @@ internal static class TaskbarNoticeWindow
 
             window.MouseLeftButtonDown += (_, _) => Close();
             _window = window;
-            window.Show();
-            window.Activate(); // не для фокуса, а чтобы быть поверх панели; ShowActivated=false
+            try { window.Show(); }
+            catch (InvalidOperationException)
+            {
+                try { window.Close(); } catch { }
+                _window = null;
+                return false;
+            }
+            try { window.Activate(); } catch { }
             window.Owner = null;
 
             int seconds = Math.Clamp(ShellServices.Instance.Settings.Current.NotifySeconds, 3, 10);
