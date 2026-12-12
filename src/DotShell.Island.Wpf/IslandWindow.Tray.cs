@@ -69,6 +69,8 @@ public partial class IslandWindow
     }
     private void OnMenuSettings(object sender, RoutedEventArgs e) => OpenSettings();
 
+    private void OnMenuFamiliar(object sender, RoutedEventArgs e) => FamiliarWindow.Toggle();
+
     private void OnMenuShelf(object sender, RoutedEventArgs e)
     {
         try

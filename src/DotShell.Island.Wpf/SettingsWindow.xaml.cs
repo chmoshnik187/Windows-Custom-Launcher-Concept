@@ -95,6 +95,18 @@ public partial class SettingsWindow : Window
                 vm.UnitStyle = value;
         };
 
+        FillChoices(FamiliarBox, new (string Value, string Label)[]
+        {
+            ("off", "Выключен"),
+            ("eye", "Глаз (ASCII)"),
+        }, vm.FamiliarMode);
+
+        FamiliarBox.SelectionChanged += (_, _) =>
+        {
+            if (FamiliarBox.SelectedItem is System.Windows.Controls.ComboBoxItem { Tag: string value })
+                vm.FamiliarMode = value;
+        };
+
         FillChoices(IslandEdgeBox, new (string Value, string Label)[]
         {
             ("top", "Верхняя"),

@@ -555,6 +555,8 @@
                                               ToolTip="Перезапускает explorer.exe: нужен, чтобы применились цвета акцента. Панель задач исчезнет на секунду-две." />
                                     <Separator />
                                     <MenuItem Header="Настройки…" Click="OnMenuSettings" />
+                    <MenuItem Header="Показать фамильяра" Click="OnMenuFamiliar"
+                              ToolTip="Большой ASCII-глаз фамильяра" />
                     <MenuItem Header="Полка папки…" Click="OnMenuShelf"
                               ToolTip="Плитка-контейнер с содержимым выбранной папки на рабочем столе" />
                     <MenuItem Header="Открыть папку настроек" Click="OnMenuOpenFolder" />
@@ -1380,6 +1382,8 @@
                         <!-- Юниты: точечные существа, следящие за курсором.
                              Циферблат уступил им место по просьбе владельца,
                              а читаемые цифры остались рядом. -->
+                        <controls:FamiliarEye x:Name="FamiliarEye" VerticalAlignment="Center"
+                                              Margin="0,0,6,0" Visibility="Collapsed" Animate="False" />
                         <controls:Units x:Name="Units" VerticalAlignment="Center" />
                         <controls:UnitCharacter x:Name="Unit" VerticalAlignment="Center"
                                                 Visibility="Collapsed" />

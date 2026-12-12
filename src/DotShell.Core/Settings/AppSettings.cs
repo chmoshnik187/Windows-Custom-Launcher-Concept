@@ -174,6 +174,9 @@ public sealed class AppSettings
     /// <summary>Кто живёт в свёрнутой капсуле: eyes (глазки) / goth (готка) / skeleton (скелетик).</summary>
     public string UnitStyle { get; set; } = "goth";
 
+    /// <summary>Фамильяр в капсуле: off / eye (детализированный ASCII-глаз).</summary>
+    public string FamiliarMode { get; set; } = "eye";
+
     /// <summary>Рябь точками по обоям при клике на рабочий стол.</summary>
     public bool DesktopRipple { get; set; } = true;
 

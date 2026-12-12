@@ -277,6 +277,17 @@ public sealed class IslandViewModel : INotifyPropertyChanged
         }
     }
 
+    public string FamiliarMode
+    {
+        get => _services.Settings.Current.FamiliarMode;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value) || value == _services.Settings.Current.FamiliarMode) return;
+            _services.Settings.Update(s => s.FamiliarMode = value);
+            RaisePropertyChanged();
+        }
+    }
+
     public string UnitStyle
     {
         get => _services.Settings.Current.UnitStyle;

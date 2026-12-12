@@ -241,6 +241,9 @@
                             <TextBlock Style="{StaticResource Section}" Text="КТО ЖИВЁТ В КАПСУЛЕ" />
                             <ComboBox x:Name="UnitStyleBox" Style="{StaticResource DsCombo}" />
 
+                            <TextBlock Style="{StaticResource Section}" Text="ФАМИЛЬЯР" />
+                            <ComboBox x:Name="FamiliarBox" Style="{StaticResource DsCombo}" />
+
                             <TextBlock Style="{StaticResource Section}" Text="МАСШТАБ ИНТЕРФЕЙСА" />
                             <Slider Style="{StaticResource DsSlider}" Minimum="0.8" Maximum="1.4"
                                     SmallChange="0.1" LargeChange="0.1" TickFrequency="0.1"

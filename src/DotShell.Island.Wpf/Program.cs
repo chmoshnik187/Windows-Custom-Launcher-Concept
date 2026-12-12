@@ -28,6 +28,9 @@ public static class Program
     /// <summary>--settings: сразу открыть окно настроек.</summary>
     public static bool OpenSettingsOnStart { get; private set; }
 
+    /// <summary>--familiar: сразу показать большое окно фамильяра.</summary>
+    public static bool OpenFamiliarOnStart { get; private set; }
+
     /// <summary>--dot-demo: витрина «размер точки и зазор».</summary>
     public static bool OpenDotDemo { get; private set; }
 
@@ -290,6 +293,7 @@ public static class Program
             if (arg.Equals("--keys", StringComparison.OrdinalIgnoreCase)) { OpenKeys = true; continue; }
 
             if (arg.Equals("--settings", StringComparison.OrdinalIgnoreCase)) { OpenSettingsOnStart = true; continue; }
+            if (arg.Equals("--familiar", StringComparison.OrdinalIgnoreCase)) { OpenFamiliarOnStart = true; continue; }
 
             if (arg.Equals("--dashboard", StringComparison.OrdinalIgnoreCase)) { OpenDashboard = true; continue; }
 
@@ -480,6 +484,7 @@ public sealed class DotShellApp : Application
         window.Show();
         DesktopRipple.Start();
         FolderShelfWindow.Sync();
+        if (Program.OpenFamiliarOnStart) FamiliarWindow.Toggle();
         window.OpenStartupTab();
 
         // Ночной свет: если прошлый запуск упал с тёплой гаммой, сначала возвращаем
