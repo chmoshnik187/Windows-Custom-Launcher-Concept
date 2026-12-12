@@ -69,11 +69,16 @@ Write-Ok "репозиторий: $Repository"
 # --- проверка, что main уже содержит эту версию ------------------------------
 
 if (-not $DryRun) {
-    $rawProps = "https://raw.githubusercontent.com/$Repository/main/Directory.Build.props"
+    # Через API, а не raw.githubusercontent.com: сырой CDN кэшируется и после
+    # синхронизации может минутами отдавать старую версию.
+    $apiProps = "https://api.github.com/repos/$Repository/contents/Directory.Build.props?ref=main"
     try {
-        $remote = Invoke-WebRequest -Uri $rawProps -Headers @{ 'User-Agent' = 'DotShell-Release' } `
-            -UseBasicParsing -TimeoutSec 60
-        $remoteText = $remote.Content
+        $remote = Invoke-RestMethod -Uri $apiProps -Headers @{
+            Authorization = "Bearer $Token"
+            'User-Agent' = 'DotShell-Release'
+            Accept = 'application/vnd.github+json'
+        } -TimeoutSec 60
+        $remoteText = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($remote.content -replace '\s', '')))
         if ($remoteText -notmatch "<Version>\s*$([regex]::Escape($Version))\s*</Version>") {
             throw " В main версия не $Version. Сначала синхронизируй dotshell/ с main."
         }
