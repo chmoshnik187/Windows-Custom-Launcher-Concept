@@ -136,6 +136,9 @@ public sealed class AsciiVisualizerWindow : Window
     private readonly TextBlock _bpmCaption;
     private readonly TextBlock _trackValue;
     private readonly TextBlock _hint;
+    private ListBox? _sceneList;
+    private Border? _picker;
+    private bool _pickerOpen;
     private readonly TextBlock _gridInfo;
     private readonly ScaleTransform _pulseScale;
 
@@ -390,6 +393,44 @@ public sealed class AsciiVisualizerWindow : Window
         root.Children.Add(_stage);
         Grid.SetRow(footer, 2);
         root.Children.Add(footer);
+
+        // ---------- выбор сцены (список из 61) ----------
+        _sceneList = new ListBox
+        {
+            Background = new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x16)),
+            Foreground = new SolidColorBrush(Color.FromRgb(0xD8, 0xD8, 0xE2)),
+            BorderThickness = new Thickness(0),
+            FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+            FontSize = 12,
+            Padding = new Thickness(6),
+        };
+        var pickerTitle = new TextBlock
+        {
+            Text = "СЦЕНЫ · ↑/↓ выбрать · Enter открыть · Esc закрыть",
+            FontFamily = new FontFamily("Bahnschrift"),
+            FontSize = 10,
+            Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0xA8)),
+            Margin = new Thickness(8, 8, 8, 4),
+        };
+        var pickerStack = new StackPanel();
+        pickerStack.Children.Add(pickerTitle);
+        pickerStack.Children.Add(new ScrollViewer { Height = 540, Content = _sceneList });
+        _picker = new Border
+        {
+            Width = 460,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 44, 24, 0),
+            Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x0C, 0x0C, 0x12)),
+            BorderBrush = lineBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(6),
+            Child = pickerStack,
+            Visibility = Visibility.Collapsed,
+        };
+        Grid.SetRowSpan(_picker, 3);
+        root.Children.Add(_picker);
 
         Content = new Border
         {
@@ -738,15 +779,57 @@ public sealed class AsciiVisualizerWindow : Window
     {
         int quick = Math.Min(_kinds.Length, 9);
         string keys = quick <= 1 ? "1" : $"1–{quick}";
-        return $"{keys} — сцена   ·   Space / → — следующая   ·   A — авто ({( _auto ? "вкл" : "выкл" )})   ·   R — случайная   ·   Esc — закрыть";
+        return $"{keys} — сцена   ·   L — все 61   ·   Space / → — следующая   ·   A — авто ({( _auto ? "вкл" : "выкл" )})   ·   R — случайная   ·   Esc — закрыть";
     }
 
     // =====================================================================
     //  Клавиши и мышь
     // =====================================================================
 
+    private void TogglePicker()
+    {
+        if (_picker is null || _sceneList is null) return;
+        _pickerOpen = !_pickerOpen;
+        _picker.Visibility = _pickerOpen ? Visibility.Visible : Visibility.Collapsed;
+        if (!_pickerOpen) return;
+
+        _sceneList.Items.Clear();
+        for (int i = 0; i < _kinds.Length; i++)
+            _sceneList.Items.Add($"{i + 1:00}  {AsciiSceneEngine.DisplayName(_kinds[i])}");
+        _sceneList.SelectedIndex = _sceneIndex;
+        _sceneList.ScrollIntoView(_sceneList.SelectedItem);
+        _sceneList.Focus();
+    }
+
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (_pickerOpen && _sceneList is not null)
+        {
+            switch (e.Key)
+            {
+                case Key.Escape:
+                    TogglePicker();
+                    e.Handled = true;
+                    return;
+                case Key.Enter:
+                    if (_sceneList.SelectedIndex >= 0)
+                        SelectScene(_sceneList.SelectedIndex, force: true);
+                    TogglePicker();
+                    e.Handled = true;
+                    return;
+                case Key.Down:
+                    if (_sceneList.SelectedIndex < _sceneList.Items.Count - 1) _sceneList.SelectedIndex++;
+                    _sceneList.ScrollIntoView(_sceneList.SelectedItem);
+                    e.Handled = true;
+                    return;
+                case Key.Up:
+                    if (_sceneList.SelectedIndex > 0) _sceneList.SelectedIndex--;
+                    _sceneList.ScrollIntoView(_sceneList.SelectedItem);
+                    e.Handled = true;
+                    return;
+            }
+        }
+
         if (e.Key == Key.Escape)
         {
             Close();
@@ -782,6 +865,11 @@ public sealed class AsciiVisualizerWindow : Window
 
         switch (e.Key)
         {
+            case Key.L:
+                TogglePicker();
+                e.Handled = true;
+                break;
+
             case Key.A:
                 _auto = !_auto;
                 _lastAutoStamp = 0;
