@@ -278,6 +278,8 @@ public partial class IslandWindow
                 return;
             }
 
+            FitHostToTaskbarThickness();
+
             if (!_isExpanded && !_panelBusy && IsVisible) Hide();
             UpdateHostedIsland();
             WriteBridgeState(expanded: _isExpanded);
@@ -339,6 +341,49 @@ public partial class IslandWindow
     }
 
     private double WebHostThicknessForLog() => CurrentTaskbarThicknessDip();
+
+    /// <summary>
+    /// Deskband11Lib выделяет окну «контентную» высоту (48 DIP) и ставит его
+    /// к верхней кромке панели. Если винхак-мод увеличил панель (у нас 73 px),
+    /// текст острова оказывается выше центра. Подтягиваем child на всю толщину
+    /// панели — библиотека это не сбрасывает (проверено), а наш view центрирует
+    /// капсулу по фактической высоте.
+    /// </summary>
+    private void FitHostToTaskbarThickness()
+    {
+        var window = _hostWindow;
+        if (window is null) return;
+
+        try
+        {
+            var hwnd = new WindowInteropHelper(window).Handle;
+            if (hwnd == IntPtr.Zero) return;
+
+            var parent = Win32.GetParent(hwnd);
+            if (parent == IntPtr.Zero) return;
+            if (!Win32.GetWindowRect(parent, out var tray)) return;
+            if (!Win32.GetWindowRect(hwnd, out var child)) return;
+            if (tray.Width <= 0 || tray.Height <= 0) return;
+
+            bool horizontal = tray.Width >= tray.Height;
+            int desiredX = horizontal ? child.Left : tray.Left;
+            int desiredY = horizontal ? tray.Top : child.Top;
+            int desiredW = horizontal ? child.Width : tray.Width;
+            int desiredH = horizontal ? tray.Height : child.Height;
+
+            if (Math.Abs(child.Left - desiredX) <= 1 && Math.Abs(child.Top - desiredY) <= 1
+                && Math.Abs(child.Width - desiredW) <= 1 && Math.Abs(child.Height - desiredH) <= 1)
+                return;
+
+            var points = new POINT { X = desiredX, Y = desiredY };
+            MapWindowPoints(IntPtr.Zero, parent, ref points, 1);
+            SetWindowPos(hwnd, IntPtr.Zero, points.X, points.Y, desiredW, desiredH, 0x0004 | 0x0010);
+        }
+        catch (Exception ex)
+        {
+            Log.Info($"taskbar host: fit failed: {ex.Message}");
+        }
+    }
 
     private bool HostedIslandAlive()
     {
@@ -417,6 +462,7 @@ public partial class IslandWindow
 
             _taskbarHosted = true;
             _taskbarFallback = false;
+            FitHostToTaskbarThickness();
             Log.Info($"taskbar host: thickness={WebHostThicknessForLog():0.0} dip, window={window.Height:0.0}");
             var geo = TaskbarPanelGeometry();
             if (geo is not null)
@@ -681,6 +727,14 @@ public partial class IslandWindow
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern int MapWindowPoints(IntPtr from, IntPtr to, ref POINT points, int count);
+
+    private struct POINT { public int X, Y; }
 
     /// <summary>Кромка, на которой реально стоит панель задач, и её прямоугольник (DIP).</summary>
     private (TaskbarPanelEdge Edge, Rect Taskbar, Rect Screen)? TaskbarPanelGeometry()
