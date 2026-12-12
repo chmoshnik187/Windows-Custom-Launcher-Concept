@@ -31,6 +31,9 @@ public static class Program
     /// <summary>--familiar: сразу показать большое окно фамильяра.</summary>
     public static bool OpenFamiliarOnStart { get; private set; }
 
+    /// <summary>--visualizer: сразу открыть ASCII-визуализатор.</summary>
+    public static bool OpenVisualizerOnStart { get; private set; }
+
     /// <summary>--dot-demo: витрина «размер точки и зазор».</summary>
     public static bool OpenDotDemo { get; private set; }
 
@@ -294,6 +297,7 @@ public static class Program
 
             if (arg.Equals("--settings", StringComparison.OrdinalIgnoreCase)) { OpenSettingsOnStart = true; continue; }
             if (arg.Equals("--familiar", StringComparison.OrdinalIgnoreCase)) { OpenFamiliarOnStart = true; continue; }
+            if (arg.Equals("--visualizer", StringComparison.OrdinalIgnoreCase)) { OpenVisualizerOnStart = true; continue; }
 
             if (arg.Equals("--dashboard", StringComparison.OrdinalIgnoreCase)) { OpenDashboard = true; continue; }
 
@@ -485,6 +489,7 @@ public sealed class DotShellApp : Application
         DesktopRipple.Start();
         FolderShelfWindow.Sync();
         if (Program.OpenFamiliarOnStart) FamiliarWindow.Toggle();
+        if (Program.OpenVisualizerOnStart) AsciiVisualizerWindow.Toggle();
         window.OpenStartupTab();
 
         // Ночной свет: если прошлый запуск упал с тёплой гаммой, сначала возвращаем

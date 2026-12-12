@@ -555,6 +555,8 @@
                                               ToolTip="Перезапускает explorer.exe: нужен, чтобы применились цвета акцента. Панель задач исчезнет на секунду-две." />
                                     <Separator />
                                     <MenuItem Header="Настройки…" Click="OnMenuSettings" />
+                    <MenuItem Header="ASCII-визуализатор" Click="OnMenuVisualizer"
+                              ToolTip="Живые ASCII-сцены под ритм текущего трека" />
                     <MenuItem Header="Показать фамильяра" Click="OnMenuFamiliar"
                               ToolTip="Большой ASCII-глаз фамильяра" />
                     <MenuItem Header="Полка папки…" Click="OnMenuShelf"
