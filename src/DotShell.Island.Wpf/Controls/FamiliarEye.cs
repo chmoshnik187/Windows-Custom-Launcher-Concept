@@ -18,8 +18,8 @@ using System.Windows.Media.Imaging;
 /// </summary>
 public sealed class FamiliarEye : FrameworkElement
 {
-    private const int MaskW = 6;
-    private const int MaskH = 8;
+    private const int MaskW = 8;
+    private const int MaskH = 12;
 
     private readonly Dictionary<char, byte[]> _masks = new();
 
@@ -110,7 +110,7 @@ public sealed class FamiliarEye : FrameworkElement
         if (!IsVisible) return;
 
         var now = DateTime.UtcNow;
-        if ((now - _lastFrame).TotalMilliseconds < 30) return;
+        if ((now - _lastFrame).TotalMilliseconds < 50) return;
         _lastFrame = now;
 
         if (GetCursorPos(out var cursor))
@@ -206,11 +206,12 @@ public sealed class FamiliarEye : FrameworkElement
         double w = ActualWidth, h = ActualHeight;
         if (w < 12 || h < 10) return;
 
-        // В капсуле глифы мелкие, в большом окне — чуть крупнее.
-        double cellH = Math.Max(2.8, Math.Min(h / 26.0, w / 40.0));
-        double cellW = cellH * 0.72;
-        int cols = Math.Max(10, (int)Math.Floor(w / cellW));
-        int rows = Math.Max(6, (int)Math.Floor(h / cellH));
+        // Портрет на столе должен быть реально детализированным: держим
+        // ~50–65 строк глифов по высоте, а не крупную «мозаику».
+        int rows = Math.Clamp((int)Math.Round(h / 12.0), 20, 64);
+        double cellH = h / rows;
+        double cellW = cellH * 0.62;
+        int cols = Math.Max(12, (int)Math.Floor(w / cellW));
         _cellW = w / cols;
         _cellH = h / rows;
         _cols = cols;
@@ -374,7 +375,7 @@ public sealed class FamiliarEye : FrameworkElement
                 CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight,
                 new Typeface(new FontFamily("Cascadia Mono"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
-                18,
+                24,
                 Brushes.White,
                 1.0);
 

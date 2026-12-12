@@ -889,6 +889,28 @@ public sealed partial class WidgetWindow : Window
     /// подпись, чтобы место не пустовало. Тот же принцип, что у плеера: размер
     /// меняет композицию.
     /// </summary>
+    private FamiliarEyeOverlay? _familiarOverlay;
+
+    private void UpdateFamiliarOverlay(bool show)
+    {
+        try
+        {
+            if (!show)
+            {
+                _familiarOverlay?.Hide();
+                return;
+            }
+
+            _familiarOverlay ??= new FamiliarEyeOverlay(this);
+            _familiarOverlay.Start();
+            _familiarOverlay.Show();
+        }
+        catch (Exception ex)
+        {
+            Log.Info($"familiar overlay failed: {ex.Message}");
+        }
+    }
+
     private UIElement BuildUnits()
     {
         var one = new Controls.Units { Margin = new Thickness(4), Interactive = true, TwoUnits = false };
